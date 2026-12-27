@@ -4,11 +4,10 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileS
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { findIntros, learnTags, linkedinSearch, matchesRole, parseConnections, scoreCompany, slug, validateCompany } from "./lib.mjs";
+import { findIntros, linkedinSearch, matchesRole, nextMove, parseConnections, parseHistory, rankCompanies, REACTIONS, slug, STATUSES, validateCompany } from "./lib.mjs";
 import { adapters, manualKinds } from "./sources.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const STATUSES = ["researching", "contacted", "replied", "meeting", "interviewing", "offer", "closed"];
 
 const HELP = `Usage: node scout/cli.mjs <command>
 
@@ -39,7 +38,7 @@ const readJson = (f, fallback) => {
 };
 const writeJson = (f, d) => writeFileSync(path(f), JSON.stringify(d, null, 2) + "\n");
 const readHistory = () => existsSync(path("history.jsonl"))
-  ? readFileSync(path("history.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
+  ? parseHistory(readFileSync(path("history.jsonl"), "utf8")) : [];
 const log = (e) => appendFileSync(path("history.jsonl"), JSON.stringify({ at: new Date().toISOString(), ...e }) + "\n");
 const find = (companies, name) => {
   const id = slug(name ?? "");
@@ -103,16 +102,9 @@ const commands = {
   },
 
   list() {
-    const profile = readJson("profile.json");
-    const companies = readJson("companies.json", {});
-    const history = readHistory();
-    const learned = learnTags(history, companies);
-    const last = (id, type) => history.findLast((h) => h.company === id && h.type === type)?.value;
-    const rows = Object.entries(companies)
-      .map(([id, c]) => ({ id, c, ...scoreCompany(c, profile, learned), reaction: last(id, "reaction"), status: last(id, "status") }))
-      .sort((a, b) => b.score - a.score);
-    const hidden = (r) => r.blocked.length > 0 || r.reaction === "no" || r.status === "closed";
-    const shown = rows.filter((r) => opt.all || !hidden(r));
+    const all = rankCompanies(readJson("profile.json"), readJson("companies.json", {}), readHistory());
+    const rows = all.map((r) => ({ ...r, reaction: r.reaction?.value, status: r.status?.value }));
+    const shown = rows.filter((r) => opt.all || !r.hidden);
 
     for (const r of shown) {
       const marks = [r.reaction, r.status, ...r.blocked.map((b) => `blocked: ${b}`)].filter(Boolean).join("; ");
@@ -132,14 +124,16 @@ const commands = {
       `- **Sources:** ${r.c.evidence.join(" , ")}`,
     ].join("\n"));
     writeFileSync(path("shortlist.md"), `# Shortlist\n\n${md.join("\n\n")}\n`);
+    const move = nextMove(all);
+    console.log(`\nNext move: ${move.title}. ${move.detail}`);
     const skipped = rows.length - shown.length;
-    console.log(`\nWrote ${path("shortlist.md")}${skipped ? ` (${skipped} hidden, use --all)` : ""}`);
+    console.log(`Wrote ${path("shortlist.md")}${skipped ? ` (${skipped} hidden, use --all)` : ""}`);
   },
 
   react([name, value]) {
     const companies = readJson("companies.json", {});
     const id = find(companies, name);
-    if (!["yes", "no", "maybe"].includes(value)) fail("Reaction must be yes, no or maybe.");
+    if (!REACTIONS.includes(value)) fail("Reaction must be yes, no or maybe.");
     log({ type: "reaction", company: id, value, tags: opt.tags?.split(",").map((t) => t.trim()).filter(Boolean), reason: opt.reason });
     console.log(`Logged ${value} for ${companies[id].name}.`);
   },

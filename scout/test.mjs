@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { findIntros, learnTags, matchesRole, parseConnections, scoreCompany, validateCompany } from "./lib.mjs";
+import { findIntros, learnTags, matchesRole, nextMove, parseConnections, rankCompanies, scoreCompany, validateCompany } from "./lib.mjs";
 import { parseRss, parsers } from "./sources.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -72,4 +72,52 @@ test("command line: init, add, react, list, status", () => {
   assert.match(run("list", "--all").stdout, /Acme/);
   assert.equal(run("react", "nobody", "yes").status, 1);
   assert.equal(run("sources").status, 0);
+});
+
+test("next move puts live conversations first, then follow-ups, then decisions", () => {
+  const now = new Date("2026-03-10T12:00:00Z");
+  const companies = { a: co({ name: "A" }), b: co({ name: "B" }), c: co({ name: "C" }) };
+  const ev = (company, type, value, at = "2026-03-09T12:00:00Z") => ({ company, type, value, at });
+  const title = (...h) => nextMove(rankCompanies(profile, companies, h), now).title;
+  assert.equal(title(), "Decide on A");
+  assert.equal(title(ev("b", "reaction", "yes")), "Reach out to B");
+  assert.equal(title(ev("b", "reaction", "yes"), ev("b", "status", "contacted")), "Decide on A");
+  assert.equal(title(ev("b", "status", "contacted", "2026-03-01T12:00:00Z")), "Follow up with B");
+  assert.equal(title(ev("b", "status", "contacted", "2026-03-01T12:00:00Z"), ev("c", "status", "replied")), "Answer C");
+  assert.equal(title(...["a", "b", "c"].map((x) => ev(x, "reaction", "no"))), "Find new companies");
+});
+
+test("GitHub storage: appends, retries on conflict, and never treats an error as an empty file", async () => {
+  Object.assign(process.env, { SCOUT_DATA_REPO: "o/r", SCOUT_GITHUB_TOKEN: "t" });
+  delete process.env.SCOUT_DATA;
+  const { appendHistory, readData } = await import("../lib/scout/store.ts");
+  const realFetch = globalThis.fetch;
+  let file = { text: '{"old":1}\n', sha: "1" };
+  let conflicts = 1;
+  let broken = false;
+  const reply = (status, body = {}) => new Response(JSON.stringify(body), { status });
+  globalThis.fetch = async (url, init) => {
+    assert.equal(init.headers.authorization, "Bearer t");
+    if (broken) return reply(500);
+    if (init.method !== "PUT") return file ? reply(200, { encoding: "base64", content: Buffer.from(file.text).toString("base64"), sha: file.sha }) : reply(404);
+    const body = JSON.parse(init.body);
+    if (conflicts-- > 0) { file = { text: file.text + '{"other":1}\n', sha: "2" }; return reply(409); }
+    assert.equal(body.sha, file?.sha);
+    file = { text: Buffer.from(body.content, "base64").toString(), sha: "3" };
+    return reply(200);
+  };
+  try {
+    await appendHistory({ company: "a", reason: "שלום" });
+    const lines = file.text.trim().split("\n").map((l) => JSON.parse(l));
+    assert.equal(lines.length, 3); // both the old line and the other writer's line survive
+    assert.equal(lines[2].reason, "שלום");
+    file = null;
+    assert.equal(await readData("history.jsonl"), null);
+    await appendHistory({ company: "b" });
+    assert.equal(file.text.trim().split("\n").length, 1);
+    broken = true;
+    await assert.rejects(appendHistory({ company: "c" }), /500/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

@@ -3,6 +3,10 @@
 export const NEUTRAL = 2.5; // rating assumed when a criterion is unknown (0-5 scale)
 const LEARN_CAP = 15; // most points the reaction history can add or remove
 
+export const REACTIONS = ["yes", "no", "maybe"];
+export const STATUSES = ["researching", "contacted", "replied", "meeting", "interviewing", "offer", "closed"];
+const FOLLOW_UP_DAYS = 5;
+
 export const slug = (s) => s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 
 export function validateCompany(c, profile) {
@@ -119,4 +123,39 @@ export function matchesRole(title, profile) {
   const t = title.toLowerCase();
   const has = (list) => list.some((k) => new RegExp(`(^|[^a-z])${k.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`).test(t));
   return has(profile.roleKeywords) && !has(profile.hideRoleKeywords);
+}
+
+export const parseHistory = (text) => text.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+
+/** Every company with its score, latest reaction and latest status, best first. */
+export function rankCompanies(profile, companies, history) {
+  const learned = learnTags(history, companies);
+  return Object.entries(companies)
+    .map(([id, c]) => {
+      const last = (type) => history.findLast((h) => h.company === id && h.type === type);
+      const row = { id, c, ...scoreCompany(c, profile, learned), reaction: last("reaction"), status: last("status") };
+      const hidden = row.blocked.length > 0 || row.reaction?.value === "no" || row.status?.value === "closed";
+      return { ...row, hidden };
+    })
+    .sort((a, b) => b.score - a.score);
+}
+
+/** The single most useful thing to do now. Rows come from rankCompanies. */
+export function nextMove(rows, now = new Date()) {
+  const open = rows.filter((r) => !r.hidden);
+  const at = (status) => open.find((r) => r.status?.value === status);
+  const days = (r) => Math.floor((now.getTime() - new Date(r.status.at).getTime()) / 86_400_000);
+  const move = (r, title, detail) => ({ company: r.id, title, detail });
+  let r;
+  if ((r = at("offer"))) return move(r, `Decide on the ${r.c.name} offer`, "Compare it with your must-haves before you answer.");
+  if ((r = at("replied"))) return move(r, `Answer ${r.c.name}`, "They replied. Suggest a time to talk while it is fresh.");
+  if ((r = at("interviewing"))) return move(r, `Prepare for ${r.c.name}`, "You are in their process. Get ready for the next step.");
+  if ((r = at("meeting"))) return move(r, `Prepare for ${r.c.name}, or log how it went`, "After the call, ask who else is worth talking to.");
+  r = open.filter((x) => x.status?.value === "contacted" && days(x) >= FOLLOW_UP_DAYS).sort((a, b) => days(b) - days(a))[0];
+  if (r) return move(r, `Follow up with ${r.c.name}`, `No reply logged for ${days(r)} days. One short nudge is normal.`);
+  r = open.find((x) => x.reaction?.value === "yes" && (!x.status || x.status.value === "researching"));
+  if (r) return move(r, `Reach out to ${r.c.name}`, r.c.wayIn ?? "Find one person there whose work interests you.");
+  r = open.find((x) => !x.reaction && !x.status);
+  if (r) return move(r, `Decide on ${r.c.name}`, "Your yes or no, with a reason, sharpens the next search.");
+  return { company: null, title: "Find new companies", detail: "Nothing is waiting on you. Ask Claude to run the scout." };
 }

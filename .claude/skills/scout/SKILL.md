@@ -16,7 +16,7 @@ Code lives in `scout/`; run `node scout/cli.mjs --help` for the commands.
 - **Evidence:** every company needs a source. Rate unknown criteria `null`; do not guess. Say when sources disagree.
 
 ## Find companies
-1. Read `profile.json` and `history` first. If there is no data folder, run `init` and interview the person to fill in the profile.
+1. If the data folder is a git repository, pull it first: the Lumen app writes to the same history. Read `profile.json` and `history` first. If there is no data folder, run `init` and interview the person to fill in the profile.
 2. Run `sources`, then `fetch`. Report sources that failed instead of skipping them silently.
 3. Run each `search` query with web search. Vary them using what the history says they like.
 4. Verify each candidate: stage, size, location, product, open roles.
@@ -32,4 +32,4 @@ Code lives in `scout/`; run `node scout/cli.mjs --help` for the commands.
 Outreach is about the other person's experience, not about asking for a job. Keep a draft to three sentences: a specific reason for choosing them, honest curiosity, one small request. After a call, ask who else is worth talking to.
 
 ## Finish
-Commit and push the data folder if it is its own private repository. If it is the git-ignored local folder, warn that it can be lost when a cloud session ends.
+Pull again, then commit and push the data folder if it is its own private repository. If it is the git-ignored local folder, warn that it can be lost when a cloud session ends.
