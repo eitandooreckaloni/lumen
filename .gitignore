@@ -44,3 +44,8 @@ logs/
 *.tmp
 .gstack/
 .vercel
+
+# Scout: private job-search data never belongs in this public repo
+scout-data/
+!.claude/skills/
+!.claude/skills/**
