@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,6 +65,12 @@ const commands = {
   },
 
   async fetch() {
+    // Node's fetch ignores HTTPS_PROXY (used in cloud sessions) unless this is set at startup.
+    if ((process.env.HTTPS_PROXY || process.env.https_proxy) && !process.env.NODE_USE_ENV_PROXY) {
+      const r = spawnSync(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, NODE_USE_ENV_PROXY: "1" } });
+      process.exitCode = r.status ?? 1;
+      return;
+    }
     const profile = readJson("profile.json");
     const inbox = readJson("inbox.json", []);
     const seen = new Set(inbox.map((i) => i.url));
