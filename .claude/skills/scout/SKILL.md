@@ -10,7 +10,7 @@ Code lives in `scout/`; run `node scout/cli.mjs --help` for the commands.
 
 ## Rules
 - **Privacy:** this repository is public. Profile, companies, contacts and history belong only in the data folder. Never put them in this repo, in commit messages or in pull requests. Do not send them to outside services; keep search queries generic.
-- **LinkedIn:** never fetch, scrape or automate it. Use the exported `connections.csv` and give the person links to open.
+- **LinkedIn:** open only LinkedIn links the user sends, one at a time, in their own Chrome (Claude in Chrome). Never crawl, message, connect or react. Without their Chrome, as in a cloud session, ask them to paste the text or a screenshot. For everything else use the exported `connections.csv` and give the person links to open.
 - **Outreach:** draft only. The person sends every message.
 - **Discretion:** never suggest contacting anyone flagged as tied to their current employer without pointing that out first.
 - **Evidence:** every company needs a source. Rate unknown criteria `null`; do not guess. Say when sources disagree.
