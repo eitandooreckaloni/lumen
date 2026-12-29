@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { SCOUT_TEST_ENV } from "./tests/scout-env";
 
 export default defineConfig({
   testDir: "./tests",
@@ -15,6 +16,7 @@ export default defineConfig({
     url: "http://localhost:3000",
     reuseExistingServer: true,
     timeout: 60_000,
+    env: SCOUT_TEST_ENV,
   },
   projects: [
     {

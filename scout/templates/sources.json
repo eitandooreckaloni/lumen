@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Funding news search", "kind": "search", "enabled": true,
+    "queries": ["Israeli startup raises seed", "Israeli startup raises Series A"]
+  },
+  { "name": "Geektime", "kind": "rss", "enabled": true, "url": "https://www.geektime.co.il/feed/" },
+  { "name": "Greenhouse boards", "kind": "greenhouse", "enabled": true, "boards": [] },
+  { "name": "Ashby boards", "kind": "ashby", "enabled": true, "boards": [] },
+  { "name": "Lever boards", "kind": "lever", "enabled": true, "boards": [] },
+  {
+    "name": "Startup Nation Central", "kind": "link", "enabled": true,
+    "links": ["https://finder.startupnationcentral.org/"],
+    "note": "Browse it yourself and paste interesting companies to the agent."
+  },
+  {
+    "name": "LinkedIn", "kind": "link", "enabled": true,
+    "links": ["https://www.linkedin.com/jobs/"],
+    "note": "Never automated. Use the intros command for prepared searches."
+  }
+]

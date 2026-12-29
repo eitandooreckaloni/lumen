@@ -1,0 +1,16 @@
+{
+  "summary": "Describe in one line what you are looking for.",
+  "stageOrder": ["pre-funding", "pre-seed", "seed", "series-a", "series-b", "series-c-plus", "bootstrapped"],
+  "stages": ["pre-seed", "seed", "series-a", "bootstrapped"],
+  "weights": { "mission": 3, "users": 3, "role": 3, "size": 1, "location": 1 },
+  "ratingGuide": {
+    "mission": "5 = clearly helps people in need, 0 = no mission",
+    "users": "5 = the role talks to users weekly with fast feedback, 0 = none",
+    "role": "5 = open role that matches, 3 = plausible but not posted, 0 = no fit",
+    "size": "5 = under 20 people, 0 = over 100",
+    "location": "5 = local office and hours, 0 = relocation needed"
+  },
+  "roleKeywords": ["product", "chief of staff", "solutions", "go-to-market", "gtm"],
+  "hideRoleKeywords": ["intern"],
+  "sensitiveCompanies": []
+}
